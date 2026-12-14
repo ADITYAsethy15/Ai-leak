@@ -5,7 +5,9 @@ It shows the last 24/48/72 hours of posts, an AI briefing, full repost cards,
 thread posts, media, and a searchable feed. Auto-refreshes every 5 minutes.
 
 No X API key is required. It reads X's official embed timeline feed — the same
-data behind embedded list widgets. No RSS, no Nitter, no login.
+data behind embedded list widgets — and merges in each member's public
+FxTwitter profile timeline. That second source is usually fresher and includes
+replies/threads that the list embed filters out. No RSS, no Nitter, no login.
 
 The AI briefing is generated server-side with the **Kilo Gateway** anonymous
 free router (`kilo-auto/free`, 200 requests/hour per IP). Results are cached
@@ -93,6 +95,7 @@ Set these as environment variables on Vercel/Render:
 | `X_LIST_ID` | point it at a different list (default `2123123840767439066`) |
 | `X_BEARER_TOKEN` | use the official X API v2 instead of the embed feed; gives guaranteed full-history pagination (needs a paid X API tier) |
 | `HYDRATE_LIMIT` | how many long posts to expand per digest request (default 12) |
+| `MERGE_PROFILES` | set to `0` to disable per-account FxTwitter profile merging (default on) |
 | `KILO_MODEL` | briefing model (default `kilo-auto/free`) |
 | `KILO_MAX_TOKENS` | completion budget for Auto Free (default `12000`) — free reasoning models spend a lot of tokens thinking, so this needs headroom |
 | `KILO_TIMEOUT_MS` | primary briefing timeout in ms (Render default `180000`) |
@@ -111,15 +114,19 @@ switch lists.
 
 ## The coverage detail
 
-X's public embed feed exposes the ~60 newest posts of a list. For this list
-that's roughly 32 hours. The page keeps a local history in **your browser**
-(localStorage), so after a few visits the 48h and 72h selectors fill up and
-the feed can reach further back.
+X's list embed alone exposes the ~60 newest posts and filters out many
+replies/conversations. To get closer to the real list timeline, the server
+also merges each member's public FxTwitter profile timeline (including
+replies), dedupes by post ID, and sorts newest first. In testing this raised
+coverage from ~32h to roughly 65–71h, caught posts the list embed missed
+(e.g. member replies), and refreshed faster than the embed snapshot.
+
+The page also keeps a local history in **your browser** (localStorage), so
+after a few visits the 48h and 72h selectors fill up further.
 
 The AI briefing asks the server for its full 72h window and includes every
-post, thread reply, reply, and repost it can fetch (up to a safety cap of 200
-items). On a cold start that is the embed window; with `X_BEARER_TOKEN` it is
-the complete 72h.
+post, thread reply, reply, and repost it can fetch (up to a safety cap of 600
+items). Coverage still depends on what the public feeds return that hour.
 
 If you need a guaranteed full window on the very first visit, add
 `X_BEARER_TOKEN` (X API Basic plan or higher). The server then pages through

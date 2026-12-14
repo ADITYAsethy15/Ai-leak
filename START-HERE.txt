@@ -40,8 +40,10 @@ No API key is required. The briefing uses Kilo Gateway's anonymous
 free Auto router (200 requests/hour per IP) and caches the result, so
 normal use stays far below the limit.
 
-One honest limit: X's public embed only exposes about 60 newest posts
-(roughly 32 hours for this list). The page saves history in your
-browser, so regular visits build toward 72h. For a guaranteed full
-72h on the first load, add X_BEARER_TOKEN in the host settings
-(requires a paid X API plan). Everything else works without it.
+The feed merges X's list embed with each account's public profile timeline,
+so it's usually fresher than the embed alone and includes member replies
+behind the Replies button. Public feeds can still lag the X app sometimes,
+and coverage varies by hour. The page also saves history in your browser, so
+regular visits build toward the full 72h. For the exact app timeline on the
+first load, add X_BEARER_TOKEN in the host settings (requires a paid X API
+plan). Everything else works without it.

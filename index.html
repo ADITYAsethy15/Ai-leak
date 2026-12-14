@@ -769,7 +769,7 @@
       const label = new Date(post.created_at).toISOString().slice(5, 16).replace("T", " ") + " UTC";
       const via = kind === "repost" ? "reposted by @" + post.author.handle : kind;
       lines.push("@" + author + " [" + via + " · " + label + "] " + text);
-      if (lines.length >= 200) break;
+      if (lines.length >= 600) break;
     }
     return lines;
   }
@@ -1087,7 +1087,7 @@
     }
     const coverage = Number(state.data && state.data.coverage_hours || 0);
     if (state.data && state.data.source === "embed" && coverage + 0.5 < state.windowH && !state.error) {
-      parts.push('<div class="note warn">' + icon("clock") + "<div><b>Live feed reaches back " + coverage.toFixed(0) + "h.</b> X's public embed exposes its ~60 newest posts; this browser keeps adding to its history, so regular visits fill the full " + state.windowH + "h. For guaranteed 48h from day one, set <code>X_BEARER_TOKEN</code> on the server.</div></div>");
+      parts.push('<div class="note warn">' + icon("clock") + "<div><b>Live feed reaches back " + coverage.toFixed(0) + "h.</b> X's public feeds can lag the app by a while; this browser also keeps adding to its history, so regular visits fill the full " + state.windowH + "h. For the exact app timeline from day one, set <code>X_BEARER_TOKEN</code> on the server.</div></div>");
     }
     const notes = (state.data && state.data.notes) || [];
     if (notes.length && !state.error && state.data.source !== "embed") {
