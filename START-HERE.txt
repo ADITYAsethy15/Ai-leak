@@ -1,0 +1,47 @@
+LIST PULSE — START HERE
+=======================
+
+You do NOT need to code.
+
+RECOMMENDED: RENDER (best for the AI briefing)
+   1. GitHub.com -> New repository -> "upload an existing file"
+      -> drag ALL files/folders from this unzipped folder -> Commit.
+      (Open x-list-pulse first; upload what is INSIDE it, including
+       index.html, server.js, api/, lib/.)
+   2. render.com -> New -> Web Service -> pick that repo.
+   3. Runtime: Node. Build: npm install. Start: node server.js.
+   4. Create Web Service. When it finishes, open the .onrender.com URL.
+
+   First AI briefing may take 30–90 seconds because it reads the list
+   and asks a free AI model to summarize up to 72 hours. After that it
+   is cached for 30 minutes.
+
+ALTERNATIVE: VERCEL
+   1. Put the folder in GitHub (same as above).
+   2. vercel.com/new -> sign in with GitHub -> Import that repo.
+   3. Leave all settings as they are -> Deploy.
+   4. Open the URL Vercel gives you.
+
+Run it locally instead:
+   cd this-folder
+   node server.js
+   open http://localhost:3000
+
+What you get:
+   - AI briefing at the top (summarizes posts/reposts/replies from the
+     last 72h that X's public feed currently exposes)
+   - Feed with 24h / 48h / 72h buttons
+   - Full repost cards with the original post, media and counts
+   - Thread posts included; other replies behind the "Replies" button
+   - Search and account filter
+   - Auto-refresh every 5 minutes
+
+No API key is required. The briefing uses Kilo Gateway's anonymous
+free Auto router (200 requests/hour per IP) and caches the result, so
+normal use stays far below the limit.
+
+One honest limit: X's public embed only exposes about 60 newest posts
+(roughly 32 hours for this list). The page saves history in your
+browser, so regular visits build toward 72h. For a guaranteed full
+72h on the first load, add X_BEARER_TOKEN in the host settings
+(requires a paid X API plan). Everything else works without it.

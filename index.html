@@ -1,0 +1,1162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>List Pulse — X list digest</title>
+<meta name="description" content="Live 48-hour digest of an X list, built from X's official embed feed. No API key, no RSS.">
+<meta name="theme-color" content="#06080d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c9cff'/%3E%3Ctext x='32' y='45' font-size='34' font-family='Arial' font-weight='700' text-anchor='middle' fill='%2306080d'%3EX%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#06080d;
+    --bg-soft:#0a0d14;
+    --panel:#0e121b;
+    --panel-2:#131926;
+    --line:#202838;
+    --line-soft:#1a2130;
+    --text:#eef2f8;
+    --muted:#98a4b9;
+    --dim:#69758a;
+    --accent:#7c9cff;
+    --accent-2:#b491ff;
+    --mint:#4ade80;
+    --amber:#fbbf24;
+    --red:#fb7185;
+    --radius:16px;
+    --shadow:0 18px 50px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  body::before{
+    content:"";
+    position:fixed;inset:0;z-index:-1;
+    background:
+      radial-gradient(900px 500px at 12% -10%, rgba(124,156,255,.13), transparent 60%),
+      radial-gradient(800px 480px at 100% 0%, rgba(180,145,255,.10), transparent 55%),
+      linear-gradient(180deg,#070a10 0%,#06080d 45%,#06080d 100%);
+  }
+  a{color:inherit;text-decoration:none}
+  button,input,select{font:inherit;color:inherit}
+  ::selection{background:rgba(124,156,255,.32)}
+  .wrap{max-width:1060px;margin:0 auto;padding:0 22px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:30;
+    border-bottom:1px solid var(--line-soft);
+    background:rgba(6,8,13,.78);
+    backdrop-filter:blur(16px);
+  }
+  .topbar-inner{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:70px}
+  .brand{display:flex;align-items:center;gap:13px;min-width:0}
+  .mark{
+    width:40px;height:40px;border-radius:12px;flex:none;
+    display:grid;place-items:center;
+    background:linear-gradient(145deg,var(--accent),var(--accent-2));
+    color:#080b12;font-weight:800;font-size:20px;
+    box-shadow:0 8px 24px rgba(124,156,255,.28);
+  }
+  .brand h1{font-size:16px;letter-spacing:.2px;margin:0;line-height:1.2}
+  .brand p{margin:2px 0 0;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}
+  .brand p a{color:var(--accent)}
+  .top-actions{display:flex;align-items:center;gap:12px;flex:none}
+  .live-pill{
+    display:inline-flex;align-items:center;gap:7px;
+    font-size:11px;font-weight:700;letter-spacing:.12em;color:#b6f5ce;
+    border:1px solid rgba(74,222,128,.24);background:rgba(74,222,128,.07);
+    padding:5px 9px;border-radius:999px;
+  }
+  .live-pill i{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 0 rgba(74,222,128,.55);animation:pulse 2s infinite}
+  @keyframes pulse{70%{box-shadow:0 0 0 7px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+  .updated{color:var(--dim);font-size:12px;white-space:nowrap}
+  .icon-btn{
+    width:36px;height:36px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel);display:grid;place-items:center;cursor:pointer;
+    color:var(--muted);transition:.18s border-color,.18s color,.18s transform;
+  }
+  .icon-btn:hover{border-color:#33405a;color:var(--text)}
+  .icon-btn:active{transform:scale(.96)}
+  .icon-btn svg{width:16px;height:16px}
+  .icon-btn.spinning svg{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ---------- controls ---------- */
+  .controls{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:22px 0 6px;
+  }
+  .segmented{
+    display:inline-flex;padding:4px;border:1px solid var(--line);border-radius:12px;
+    background:var(--panel);gap:2px;
+  }
+  .segmented button{
+    border:0;background:transparent;color:var(--muted);
+    padding:7px 13px;border-radius:9px;font-size:12.5px;font-weight:600;cursor:pointer;
+  }
+  .segmented button[aria-pressed="true"]{background:var(--panel-2);color:var(--text);box-shadow:inset 0 0 0 1px #2a3449}
+  .search{
+    position:relative;flex:1 1 240px;min-width:180px;
+  }
+  .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--dim)}
+  .search input{
+    width:100%;padding:10px 12px 10px 35px;border-radius:12px;
+    border:1px solid var(--line);background:var(--panel);color:var(--text);
+    outline:none;font-size:13.5px;
+  }
+  .search input::placeholder{color:var(--dim)}
+  .search input:focus{border-color:#3a4a6b;box-shadow:0 0 0 3px rgba(124,156,255,.10)}
+  select.account{
+    padding:10px 34px 10px 12px;border-radius:12px;border:1px solid var(--line);
+    background:var(--panel);color:var(--muted);outline:none;font-size:13px;cursor:pointer;
+    max-width:220px;appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2369758a' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 13px center;
+  }
+  select.account:focus{border-color:#3a4a6b}
+
+  /* ---------- stats ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0 8px}
+  .stat{
+    border:1px solid var(--line-soft);border-radius:14px;background:linear-gradient(180deg,var(--panel),#0c1018);
+    padding:14px 16px;
+  }
+  .stat b{display:block;font-size:22px;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums}
+  .stat span{display:block;color:var(--dim);font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;margin-top:5px}
+  .stat em{font-style:normal;color:var(--muted);font-size:11.5px;display:block;margin-top:3px}
+
+  /* ---------- notes ---------- */
+  .note{
+    display:flex;gap:10px;align-items:flex-start;
+    margin:14px 0;padding:12px 14px;border-radius:12px;
+    font-size:12.5px;line-height:1.55;border:1px solid;
+  }
+  .note.info{color:#c7d6ff;background:rgba(124,156,255,.06);border-color:rgba(124,156,255,.20)}
+  .note.warn{color:#f4dfae;background:rgba(251,191,36,.05);border-color:rgba(251,191,36,.18)}
+  .note.err{color:#ffc9d2;background:rgba(251,113,133,.06);border-color:rgba(251,113,133,.22)}
+  .note svg{width:15px;height:15px;flex:none;margin-top:1px;opacity:.85}
+  .note a{color:inherit;text-decoration:underline}
+  .note button{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:0}
+
+  .quiet{color:var(--dim);font-size:12px;margin:8px 0 0}
+  .quiet b{color:var(--muted);font-weight:600}
+  .quiet a{color:inherit;border-bottom:1px dotted #3a4356}
+
+  /* ---------- section heads ---------- */
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:30px 0 13px}
+  .section-head h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0;font-weight:700;white-space:nowrap}
+  .section-head span{color:var(--dim);font-size:12px;text-align:right}
+
+  /* ---------- AI briefing ---------- */
+  .brief{
+    position:relative;overflow:hidden;margin:20px 0 4px;padding:18px 20px 15px;
+    border:1px solid #2b3652;border-radius:16px;
+    background:
+      radial-gradient(520px 130px at 0% 0%,rgba(124,156,255,.12),transparent 70%),
+      linear-gradient(160deg,#101625,#0b0f17 65%);
+  }
+  .brief-head{display:flex;align-items:center;gap:10px;margin-bottom:11px}
+  .brief-label{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+  .brief-label h2{
+    margin:0;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+    color:#c7d6ff;white-space:nowrap;
+  }
+  .brief-spark{color:#a9beff;font-size:13px;line-height:1}
+  .brief-meta{color:var(--dim);font-size:11px;white-space:nowrap}
+  .brief-refresh{
+    flex:none;width:30px;height:30px;border-radius:9px;border:1px solid var(--line);
+    background:rgba(255,255,255,.025);color:var(--muted);cursor:pointer;
+    display:grid;place-items:center;
+  }
+  .brief-refresh:hover{color:var(--text);border-color:#3a4a6b}
+  .brief-refresh svg{width:14px;height:14px}
+  .brief-refresh.spinning svg{animation:spin 1s linear infinite}
+  .brief-headline{font-size:18px;font-weight:650;line-height:1.35;letter-spacing:-.012em;margin:0 0 11px;color:var(--text)}
+  .brief-list{margin:0;padding:0;list-style:none;display:grid;gap:7px}
+  .brief-list li{position:relative;padding-left:17px;font-size:13.5px;line-height:1.6;color:#d4ddec}
+  .brief-list li::before{
+    content:"";position:absolute;left:2px;top:.62em;width:5px;height:5px;border-radius:50%;
+    background:linear-gradient(135deg,#7c9cff,#b388ff);
+  }
+  .brief-list a,.brief-headline a,.brief-bottom a{color:#a9beff;text-decoration:none}
+  .brief-list a:hover,.brief-headline a:hover,.brief-bottom a:hover{text-decoration:underline}
+  .brief-bottom{
+    margin-top:13px;padding-top:11px;border-top:1px solid rgba(124,156,255,.14);
+    font-size:12.5px;line-height:1.55;color:var(--muted);
+  }
+  .brief-bottom b{color:#c7d6ff;font-weight:650}
+  .brief-foot{margin-top:11px;color:var(--dim);font-size:10.5px;line-height:1.45}
+  .brief-loading .sk.l{height:11px;margin-bottom:9px}
+  .brief-error{font-size:12.5px;line-height:1.55;color:#ffc9d2}
+  .brief-error button{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:0;font:inherit}
+  .brief-empty{font-size:12.5px;color:var(--muted);line-height:1.55}
+
+  /* ---------- replies toggle ---------- */
+  .toggle{
+    display:inline-flex;align-items:center;gap:7px;padding:10px 13px;cursor:pointer;
+    border:1px solid var(--line);border-radius:12px;background:var(--panel);
+    color:var(--muted);font-size:12.5px;font-weight:600;font-family:inherit;
+  }
+  .toggle:hover{color:var(--text)}
+  .toggle[aria-pressed="true"]{color:var(--text);background:var(--panel-2);border-color:#3a4a6b}
+  .toggle .count{color:var(--dim);font-weight:500}
+  .tag{
+    display:inline-block;padding:2px 6px;border-radius:6px;font-size:9px;font-weight:700;
+    letter-spacing:.07em;text-transform:uppercase;line-height:1.35;vertical-align:1px;
+  }
+  .tag.thread{color:#cbb6ff;background:rgba(155,124,255,.12);border:1px solid rgba(155,124,255,.25)}
+  .tag.reply{color:#a7cbff;background:rgba(96,165,250,.10);border:1px solid rgba(96,165,250,.22)}
+  .reply-to{font-size:11.5px;color:var(--dim);margin:0 0 3px}
+  .reply-to a{color:#9db6ff;text-decoration:none}
+  .reply-to a:hover{text-decoration:underline}
+
+  /* ---------- feed ---------- */
+  .day{
+    display:flex;align-items:center;gap:12px;
+    margin:26px 0 2px;color:var(--dim);
+    font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;
+  }
+  .day::after{content:"";height:1px;background:var(--line-soft);flex:1}
+  .post{
+    display:grid;grid-template-columns:44px 1fr;gap:14px;
+    padding:18px 14px 17px;margin:0 -14px;
+    border-radius:14px;border-bottom:1px solid var(--line-soft);
+    transition:background .15s;
+  }
+  .post:hover{background:rgba(255,255,255,.017)}
+  .post:last-child{border-bottom:0}
+  .avatar{
+    position:relative;width:44px;height:44px;border-radius:50%;overflow:hidden;flex:none;
+    background:linear-gradient(145deg,#2a3a63,#46305f);
+    display:grid;place-items:center;isolation:isolate;
+  }
+  .avatar .fallback{font-weight:700;font-size:16px;color:#c8d4f5;position:absolute;z-index:0}
+  .avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;background:#151b28}
+  .post-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+  .post-head .name{font-weight:650;font-size:14.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
+  .verified{width:15px;height:15px;flex:none;color:var(--accent)}
+  .post-head .handle,.post-head .dot,.post-head .time{color:var(--dim);font-size:12.5px;white-space:nowrap}
+  .post-head .time{margin-left:auto}
+  .post-body{margin-top:5px}
+  .post-text{color:#dfe6f3;font-size:14.5px;line-height:1.62;overflow-wrap:anywhere}
+  .post-text.long .text-body{display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden}
+  .post-text.long.open .text-body{display:block}
+  .post-text a{color:#9db6ff;text-decoration:none}
+  .post-text a:hover{text-decoration:underline}
+  .more{
+    margin-top:6px;background:none;border:0;padding:0;color:var(--accent);
+    font-size:12.5px;font-weight:600;cursor:pointer;
+  }
+  .media{display:grid;gap:4px;margin-top:11px;border-radius:12px;overflow:hidden;max-width:560px}
+  .media.n1{grid-template-columns:1fr}
+  .media.n2,.media.n3,.media.n4{grid-template-columns:1fr 1fr}
+  .media-item{
+    position:relative;display:block;background:#0b0f17;overflow:hidden;
+    aspect-ratio:16/10;border:1px solid var(--line-soft);border-radius:8px;
+  }
+  .media.n1 .media-item{aspect-ratio:16/9}
+  .media-item img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s}
+  .media-item:hover img{transform:scale(1.025)}
+  .media-item .play{
+    position:absolute;inset:0;display:grid;place-items:center;color:#fff;
+    font-size:20px;background:rgba(0,0,0,.18);text-shadow:0 2px 10px rgba(0,0,0,.6);
+  }
+  .quote{
+    margin-top:11px;border:1px solid var(--line-soft);background:var(--panel);
+    border-radius:11px;padding:10px 12px;max-width:620px;
+  }
+  .quote .qh{font-size:12px;color:var(--muted);margin-bottom:3px}
+  .quote .qt{font-size:13px;color:var(--muted);line-height:1.5;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+  .post-foot{display:flex;align-items:center;gap:20px;margin-top:11px;color:var(--dim);font-size:12px}
+  .post-foot .m{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+  .post-foot .m svg{width:14px;height:14px;opacity:.8}
+  .post-foot .open{margin-left:auto;color:var(--dim);display:inline-flex;align-items:center;gap:4px}
+  .post-foot .open:hover{color:var(--accent)}
+  .post-foot .open svg{width:12px;height:12px}
+
+  /* ---------- reposts ---------- */
+  .reposts{
+    margin:34px 0 10px;border:1px solid var(--line);border-radius:14px;background:var(--panel);
+    overflow:hidden;
+  }
+  .reposts summary{
+    cursor:pointer;padding:14px 16px;list-style:none;
+    display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;font-weight:600;
+  }
+  .reposts summary::-webkit-details-marker{display:none}
+  .reposts summary .chev{margin-left:auto;transition:transform .2s;color:var(--dim)}
+  .reposts[open] summary .chev{transform:rotate(180deg)}
+  .repost{padding:0}
+  .post.repost-full{display:block}
+  .repost-full{margin:0 -14px;border-bottom:1px solid var(--line-soft);padding:14px 14px 15px}
+  .repost-top{display:flex;align-items:center;gap:7px;color:var(--dim);font-size:11.5px;margin:0 0 9px 3px}
+  .repost-top svg{width:13px;height:13px;flex:none;opacity:.8}
+  .repost-top b{color:var(--muted);font-weight:600}
+  .repost-top a{color:var(--muted);text-decoration:none}
+  .repost-top a:hover{color:var(--accent)}
+  .repost-top .when{margin-left:auto;font-size:11px;white-space:nowrap}
+  .repost-main{display:grid;grid-template-columns:44px 1fr;gap:14px;min-width:0}
+  .repost-main>.avatar{width:44px;height:44px}
+  .repost-full .post-head .time{margin-left:0}
+  .repost-full .post-foot{margin-top:10px}
+
+  /* ---------- empty/loading ---------- */
+  .skeleton{padding:22px 0;border-bottom:1px solid var(--line-soft);display:grid;grid-template-columns:44px 1fr;gap:14px}
+  .sk{border-radius:8px;background:linear-gradient(90deg,#141a26 25%,#1a2130 37%,#141a26 63%);background-size:400% 100%;animation:shimmer 1.4s infinite}
+  .sk.av{width:44px;height:44px;border-radius:50%}
+  .sk.l{height:11px;margin-bottom:8px}
+  @keyframes shimmer{0%{background-position:100% 0}100%{background-position:0 0}}
+  .empty{
+    text-align:center;padding:64px 20px;border:1px dashed var(--line);border-radius:16px;
+    color:var(--muted);margin:22px 0;
+  }
+  .empty b{display:block;color:var(--text);font-size:16px;margin-bottom:6px}
+
+  /* ---------- footer ---------- */
+  footer{margin:48px 0 34px;padding-top:18px;border-top:1px solid var(--line-soft);color:var(--dim);font-size:11.5px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  footer a{color:var(--muted)}
+  footer a:hover{color:var(--accent)}
+  footer .sp{margin-left:auto}
+  #toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);
+    background:#161d2b;border:1px solid #2c3650;color:var(--text);
+    padding:10px 15px;border-radius:11px;font-size:12.5px;box-shadow:var(--shadow);
+    opacity:0;pointer-events:none;transition:.25s;z-index:50;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:780px){
+    .wrap{padding:0 16px}
+    .brand p{max-width:40vw}
+    .updated{display:none}
+    .stats{grid-template-columns:1fr 1fr}
+    .post{grid-template-columns:38px 1fr;gap:11px;padding:16px 8px}
+    .repost-full{padding:13px 8px 14px}
+    .repost-main{grid-template-columns:38px 1fr;gap:11px}
+    .repost-main>.avatar{width:38px;height:38px}
+    .avatar{width:38px;height:38px}
+    .post-head .name{max-width:50vw}
+    .post-head .time{margin-left:0}
+    .post-foot{gap:14px}
+    .top-actions{gap:8px}
+  }
+  @media (max-width:640px){
+    .brief{padding:16px 15px 14px}
+    .brief-headline{font-size:16.5px}
+    .brand p{max-width:calc(100vw - 148px);font-size:12px}
+    .section-head{margin-top:26px}
+  }
+  @media (max-width:460px){
+    .live-pill{display:none}
+    .segmented button{padding:7px 10px}
+    select.account{max-width:100%;flex:1}
+    .post-foot .m:nth-child(3){display:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <div class="mark">𝕏</div>
+      <div>
+        <h1>List Pulse</h1>
+        <p id="listMeta">Loading list…</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="live-pill"><i></i>LIVE</span>
+      <span class="updated" id="updated">—</span>
+      <button class="icon-btn" id="refresh" title="Refresh now" aria-label="Refresh now">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="controls" aria-label="Filters">
+    <div class="segmented" id="windowSeg" role="group" aria-label="Time window">
+      <button data-hours="24" aria-pressed="false">24h</button>
+      <button data-hours="48" aria-pressed="true">48h</button>
+      <button data-hours="72" aria-pressed="false">72h</button>
+    </div>
+    <label class="search">
+      <span class="sr">Search posts</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Search posts, models, handles…" autocomplete="off" spellcheck="false">
+    </label>
+    <label>
+      <span class="sr">Filter by account</span>
+      <select class="account" id="account"><option value="all">All accounts</option></select>
+    </label>
+    <button class="toggle" id="repliesToggle" type="button" aria-pressed="false" hidden>
+      Replies <span class="count" id="repliesCount"></span>
+    </button>
+  </section>
+
+  <section class="stats" id="stats" aria-label="Summary">
+    <div class="stat"><b>—</b><span>Posts</span><em>in window</em></div>
+    <div class="stat"><b>—</b><span>Accounts</span><em>posting</em></div>
+    <div class="stat"><b>—</b><span>Reposts</span><em>from members</em></div>
+    <div class="stat"><b>—</b><span>Coverage</span><em>of window</em></div>
+  </section>
+
+  <div id="banner"></div>
+  <p class="quiet" id="quiet"></p>
+
+  <section class="brief" id="brief" aria-label="AI briefing" aria-live="polite">
+    <div class="brief-head">
+      <div class="brief-label">
+        <span class="brief-spark">✦</span>
+        <h2>AI briefing</h2>
+        <span class="brief-meta" id="briefMeta">max 72h</span>
+      </div>
+      <button class="brief-refresh" id="briefRefresh" type="button" title="Regenerate briefing" aria-label="Regenerate briefing">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+    </div>
+    <div class="brief-body" id="briefBody">
+      <div class="brief-loading" aria-label="Generating briefing">
+        <div class="sk l" style="width:74%;height:16px"></div>
+        <div class="sk l" style="width:96%"></div>
+        <div class="sk l" style="width:91%"></div>
+        <div class="sk l" style="width:83%"></div>
+      </div>
+    </div>
+    <div class="brief-foot" id="briefFoot">AI-generated with Kilo Gateway · public posts only · can make mistakes</div>
+  </section>
+
+  <div class="section-head">
+    <h2>📰 Feed</h2>
+    <span id="feedCount"></span>
+  </div>
+  <section id="feed" aria-live="polite"></section>
+
+  <details class="reposts" id="repostsWrap" open>
+    <summary>
+      <span>🔁 Reposts from the list</span>
+      <span id="repostCount"></span>
+      <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+    </summary>
+    <div id="reposts"></div>
+  </details>
+
+  <footer>
+    <span>Source: <span id="sourceNote">X official embed feed</span></span>
+    <span>·</span>
+    <a href="#" id="listLink" target="_blank" rel="noopener">Open list on X ↗</a>
+    <span class="sp">Auto-refresh every 5 min</span>
+  </footer>
+</main>
+
+<div id="toast" role="status"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const API = new URLSearchParams(location.search).get("api") || "api/digest";
+  const STORE = "xlistpulse:v3";
+  const BRIEF_STORE = "xlistpulse:brief:v1";
+  const BRIEF_TTL = 30 * 60 * 1000;
+  const MEMBERS = ["AI_Screening","itsnicktwt","lyraxana","icedritual","opencode","Lentils80","CodeByNZ","aitrackerbot","notjazii","StatsWire","LuminaBench","to_zix","GoogleDeepMind","testingcatalog","OfficialLoganK"];
+  const nf = new Intl.NumberFormat();
+  const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+  const state = {
+    data: null,
+    posts: [],
+    reposts: [],
+    replies: [],
+    members: MEMBERS,
+    windowH: 48,
+    query: "",
+    account: "all",
+    showReplies: false,
+    brief: null,
+    briefAt: 0,
+    briefLoading: false,
+    briefError: null,
+    loading: true,
+    error: null,
+    savedAt: 0,
+    lastLoad: 0,
+  };
+
+  const $ = (sel) => document.querySelector(sel);
+  const els = {
+    listMeta: $("#listMeta"), updated: $("#updated"), refresh: $("#refresh"),
+    windowSeg: $("#windowSeg"), search: $("#search"), account: $("#account"),
+    stats: $("#stats"), banner: $("#banner"), quiet: $("#quiet"),
+    feed: $("#feed"), feedCount: $("#feedCount"),
+    repliesToggle: $("#repliesToggle"), repliesCount: $("#repliesCount"),
+    reposts: $("#reposts"), repostsWrap: $("#repostsWrap"),
+    repostCount: $("#repostCount"), toast: $("#toast"), listLink: $("#listLink"),
+    sourceNote: $("#sourceNote"), brief: $("#brief"), briefBody: $("#briefBody"),
+    briefMeta: $("#briefMeta"), briefFoot: $("#briefFoot"), briefRefresh: $("#briefRefresh"),
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* formatting helpers                                                  */
+  /* ------------------------------------------------------------------ */
+  function timeAgo(iso, now = Date.now()) {
+    const minutes = Math.max(0, Math.floor((now - Date.parse(iso)) / 60000));
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return minutes + "m ago";
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return hours + "h ago";
+    const days = Math.floor(hours / 24);
+    const rest = hours % 24;
+    return rest ? days + "d " + rest + "h ago" : days + "d ago";
+  }
+  function clock(iso) {
+    return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+  function dayLabel(date) {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const that = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const diff = Math.round((today - that) / 86400000);
+    if (diff === 0) return "Today · " + date.toLocaleDateString([], { month: "short", day: "numeric" });
+    if (diff === 1) return "Yesterday · " + date.toLocaleDateString([], { month: "short", day: "numeric" });
+    return date.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+  }
+  function prettyNum(n) { return nf.format(Number(n) || 0); }
+  function shortUrl(url) {
+    return String(url).replace(/^https?:\/\//, "").replace(/\/$/, "").slice(0, 38);
+  }
+  function safeMedia(url) {
+    return /^https:\/\/(pbs\.twimg\.com|video\.twimg\.com)\//i.test(url || "") ? url : "";
+  }
+  function safeX(url) {
+    return /^https:\/\/x\.com\/[A-Za-z0-9_./-]+$/.test(url || "") ? url : "#";
+  }
+
+  function linkify(text) {
+    const urls = [];
+    let out = esc(text);
+    out = out.replace(/https?:\/\/[^\s<]+/g, (match) => {
+      urls.push(match);
+      return "\u0000" + (urls.length - 1) + "\u0000";
+    });
+    out = out.replace(/(^|[\s(])@([A-Za-z0-9_]{1,15})/g, (m, pre, handle) =>
+      pre + '<a href="https://x.com/' + handle + '" target="_blank" rel="noopener">@' + handle + "</a>");
+    out = out.replace(/(^|\s)#([A-Za-z0-9_]+)/g, (m, pre, tag) =>
+      pre + '<a href="https://x.com/hashtag/' + tag + '" target="_blank" rel="noopener">#' + tag + "</a>");
+    out = out.replace(/\u0000(\d+)\u0000/g, (m, index) => {
+      const raw = urls[Number(index)] || "";
+      return '<a href="' + raw + '" target="_blank" rel="noopener">' + esc(shortUrl(raw)) + "</a>";
+    });
+    return out.replace(/\n/g, "<br>");
+  }
+
+  function avatar(author, size) {
+    const initial = esc(((author && (author.name || author.handle)) || "?").trim().charAt(0).toUpperCase());
+    const source = (author && author.avatar || "").replace(/_normal\.(jpg|jpeg|png|webp)/i, "_200x200.$1");
+    const img = /^https:\/\/pbs\.twimg\.com\//.test(source)
+      ? `<img src="${esc(source)}" alt="" loading="lazy" onerror="this.remove()">`
+      : "";
+    const style = size ? ` style="width:${size}px;height:${size}px"` : "";
+    return `<span class="avatar"${style}><span class="fallback">${initial}</span>${img}</span>`;
+  }
+
+  function verified(author) {
+    return author && author.verified
+      ? '<svg class="verified" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2l2.4 1.8 3-.2 1 2.8 2.5 1.7-1 2.9 1 2.9-2.5 1.7-1 2.8-3-.2L12 22l-2.4-1.8-3 .2-1-2.8L3.1 15.9l1-2.9-1-2.9 2.5-1.7 1-2.8 3 .2L12 2zm-1.2 13.7l5-5-1.4-1.4-3.6 3.6-1.8-1.8-1.4 1.4 3.2 3.2z"/></svg>'
+      : "";
+  }
+
+  function metricIcons(post) {
+    const heart = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
+    const rp = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>';
+    const cm = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.9 8.9 0 0 1-3.3-.7L3 21l1.7-4.6A8.4 8.4 0 1 1 21 11.5z"/></svg>';
+    return '<span class="m">' + heart + prettyNum(post.likes) + "</span>"
+      + '<span class="m">' + rp + prettyNum(post.reposts) + "</span>"
+      + '<span class="m">' + cm + prettyNum(post.replies) + "</span>";
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* data                                                                */
+  /* ------------------------------------------------------------------ */
+  function readStore() {
+    try {
+      const raw = localStorage.getItem(STORE);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.posts)) return null;
+      return parsed;
+    } catch { return null; }
+  }
+  function writeStore() {
+    try {
+      const payload = {
+        saved_at: Date.now(),
+        list: state.data && state.data.list || null,
+        source: state.data && state.data.source || "embed",
+        generated_at: state.data && state.data.generated_at || null,
+        coverage_hours: state.data && state.data.coverage_hours || 0,
+        members: state.members,
+        posts: state.posts.slice(0, 400),
+        reposts: state.reposts.slice(0, 150),
+        replies: state.replies.slice(0, 150),
+      };
+      localStorage.setItem(STORE, JSON.stringify(payload));
+    } catch { /* quota / private mode */ }
+  }
+
+  function mergeIncoming(payload, fromCache) {
+    const prior = fromCache ? null : readStore();
+    const byId = new Map();
+    for (const post of (prior && prior.posts) || []) byId.set(post.id, post);
+    for (const post of payload.posts || []) byId.set(post.id, post);
+    const reposts = new Map();
+    for (const post of (prior && prior.reposts) || []) reposts.set(post.id, post);
+    for (const post of payload.reposts || []) reposts.set(post.id, post);
+    const replies = new Map();
+    for (const post of (prior && prior.replies) || []) replies.set(post.id, post);
+    for (const post of payload.replies || []) replies.set(post.id, post);
+
+    const cutoff = Date.now() - 5 * 86400000;
+    state.posts = [...byId.values()]
+      .filter((post) => Date.parse(post.created_at) >= cutoff)
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    state.reposts = [...reposts.values()]
+      .filter((post) => Date.parse(post.created_at) >= cutoff)
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    state.replies = [...replies.values()]
+      .filter((post) => Date.parse(post.created_at) >= cutoff)
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    state.data = {
+      ...(state.data || {}),
+      ...payload,
+      list: payload.list || (state.data && state.data.list) || null,
+    };
+    state.members = payload.members || state.members || MEMBERS;
+    state.savedAt = Date.now();
+    if (!fromCache) writeStore();
+  }
+
+  async function load(options) {
+    const silent = Boolean(options && options.silent);
+    if (!silent) {
+      setLoading(true);
+      state.error = null;
+      renderBanner();
+    }
+    try {
+      const url = API + (API.includes("?") ? "&" : "?") + "hours=96&_=" + Date.now();
+      const response = await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } });
+      const text = await response.text();
+      let payload;
+      try { payload = JSON.parse(text); }
+      catch { throw new Error("API returned " + response.status + ": " + text.slice(0, 100)); }
+      if (!payload.ok) throw new Error(payload.detail || payload.error || "API error");
+      mergeIncoming(payload, false);
+      state.error = null;
+      if (silent) toast("Refreshed");
+    } catch (error) {
+      state.error = error.message || String(error);
+      const cached = readStore();
+      if (cached && !state.posts.length) mergeIncoming(cached, true);
+      if (silent) toast("Refresh failed — showing saved data");
+    } finally {
+      state.lastLoad = Date.now();
+      setLoading(false);
+      render();
+    }
+  }
+
+  function setLoading(value) {
+    state.loading = value;
+    els.refresh.classList.toggle("spinning", value);
+    if (value && !state.posts.length) renderFeed();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* AI briefing                                                         */
+  /* ------------------------------------------------------------------ */
+  function briefEndpoint() {
+    const url = new URL(API, location.href);
+    url.pathname = url.pathname.replace(/\/api\/digest\/?$/, "/api/summary");
+    url.search = "";
+    url.hash = "";
+    return url.toString();
+  }
+
+  function readBriefStore() {
+    try {
+      const raw = localStorage.getItem(BRIEF_STORE);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.data || !parsed.data.summary) return null;
+      return parsed;
+    } catch { return null; }
+  }
+
+  function writeBriefStore(data) {
+    try {
+      localStorage.setItem(BRIEF_STORE, JSON.stringify({ saved_at: Date.now(), data }));
+    } catch { /* quota / private mode */ }
+  }
+
+  async function loadBrief(force) {
+    if (state.briefLoading) return;
+    if (!force) {
+      const saved = readBriefStore();
+      if (saved && Date.now() - saved.saved_at < BRIEF_TTL) {
+        state.brief = saved.data;
+        state.briefAt = saved.saved_at;
+        state.briefError = null;
+        renderBrief();
+        return;
+      }
+    }
+    state.briefLoading = true;
+    state.briefError = null;
+    els.briefRefresh.classList.add("spinning");
+    renderBrief();
+    try {
+      const url = briefEndpoint() + "?hours=72";
+      const response = await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } });
+      const text = await response.text();
+      let payload;
+      try { payload = JSON.parse(text); }
+      catch { throw new Error("Summary returned " + response.status); }
+      if (!payload.ok || !payload.summary) {
+        throw new Error(payload.detail || payload.error || "The AI router did not return a briefing");
+      }
+      state.brief = payload;
+      state.briefAt = Date.now();
+      writeBriefStore(payload);
+      if (force) toast("Briefing refreshed");
+    } catch (error) {
+      state.briefError = error.message || String(error);
+      if (force && state.brief) toast("Could not refresh briefing");
+    } finally {
+      state.briefLoading = false;
+      els.briefRefresh.classList.remove("spinning");
+      renderBrief();
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* filters + scoring                                                   */
+  /* ------------------------------------------------------------------ */
+  function cutoff() { return Date.now() - state.windowH * 3600 * 1000; }
+
+  function matches(post) {
+    if (Date.parse(post.created_at) < cutoff()) return false;
+    if (state.account !== "all" && post.author.handle !== state.account) return false;
+    const q = state.query.trim().toLowerCase();
+    if (!q) return true;
+    const haystack = [
+      post.text,
+      post.author.handle,
+      post.author.name,
+      post.retweet_of && post.retweet_of.text,
+      post.retweet_of && post.retweet_of.handle,
+      post.reply_to,
+    ].join(" ").toLowerCase();
+    return haystack.includes(q);
+  }
+
+  function visible() { return state.posts.filter(matches); }
+  function visibleReposts() { return state.reposts.filter(matches); }
+  function visibleReplies() { return state.replies.filter(matches); }
+
+  /* ------------------------------------------------------------------ */
+  /* rendering                                                           */
+  /* ------------------------------------------------------------------ */
+  function render() {
+    renderMeta();
+    renderStats();
+    renderBanner();
+    renderQuiet();
+    renderFeed();
+    renderRepliesToggle();
+    renderReposts();
+    renderAccounts();
+    renderBrief();
+  }
+
+  function renderMeta() {
+    const list = (state.data && state.data.list) || {};
+    const members = list.members || MEMBERS.length;
+    const accounts = new Set([...visible(), ...visibleReposts()].map((post) => post.author.handle)).size;
+    els.listMeta.innerHTML = (list.name ? '<a href="' + safeX(list.url) + '" target="_blank" rel="noopener">' + esc(list.name) + "</a>" : "X list")
+      + " · " + members + " members · " + accounts + " posting";
+    els.listLink.href = safeX(list.url || "https://x.com/i/lists/2123123840767439066");
+    els.sourceNote.textContent = (state.data && state.data.source === "xapi")
+      ? "X API v2"
+      : "X official embed feed";
+    if (state.lastLoad) els.updated.textContent = "Updated " + timeAgo(new Date(state.lastLoad).toISOString());
+  }
+
+  function renderStats() {
+    const feed = visible();
+    const reposts = visibleReposts();
+    const accounts = new Set([...visible(), ...visibleReposts(), ...state.replies.filter(matches)].map((post) => post.author.handle)).size;
+    const allInWindow = [...state.posts, ...state.reposts, ...state.replies].filter(
+      (post) => Date.parse(post.created_at) >= cutoff()
+    );
+    const oldest = allInWindow.length
+      ? Math.min(...allInWindow.map((post) => Date.parse(post.created_at)))
+      : Date.now();
+    const coverage = Math.min(state.windowH, (Date.now() - oldest) / 3600 / 1000);
+    const threads = feed.filter((post) => post.is_self_reply).length;
+    const values = [
+      [prettyNum(feed.length), "Posts", "in last " + state.windowH + "h" + (threads ? " · " + threads + " threads" : "")],
+      [prettyNum(accounts), "Accounts", "posting now"],
+      [prettyNum(reposts.length), "Reposts", "from members"],
+      [coverage.toFixed(1) + "h", "Coverage", "of " + state.windowH + "h window"],
+    ];
+    els.stats.innerHTML = values.map(([value, label, sub]) =>
+      '<div class="stat"><b>' + value + "</b><span>" + label + "</span><em>" + sub + "</em></div>").join("");
+  }
+
+  function renderBanner() {
+    const parts = [];
+    if (state.error) {
+      const hint = /404|not found|failed to fetch|JSON/i.test(state.error)
+        ? "<br><span style=\"opacity:.8\">API route not reachable. If you host this on a static-only host, deploy the included <code>api/digest.js</code> or point <code>?api=</code> at your deployed endpoint.</span>"
+        : "";
+      parts.push('<div class="note err">' + icon("alert") + "<div><b>Could not refresh.</b> " + esc(state.error) + hint + ' <button id="retry">Retry</button></div></div>');
+    }
+    if (state.savedAt && state.error) {
+      parts.push('<div class="note info">' + icon("info") + "<div>Showing saved data from " + esc(new Date(state.savedAt).toLocaleString()) + ". It merges with fresh posts automatically.</div></div>");
+    }
+    const coverage = Number(state.data && state.data.coverage_hours || 0);
+    if (state.data && state.data.source === "embed" && coverage + 0.5 < state.windowH && !state.error) {
+      parts.push('<div class="note warn">' + icon("clock") + "<div><b>Live feed reaches back " + coverage.toFixed(0) + "h.</b> X's public embed exposes its ~60 newest posts; this browser keeps adding to its history, so regular visits fill the full " + state.windowH + "h. For guaranteed 48h from day one, set <code>X_BEARER_TOKEN</code> on the server.</div></div>");
+    }
+    const notes = (state.data && state.data.notes) || [];
+    if (notes.length && !state.error && state.data.source !== "embed") {
+      parts.push('<div class="note info">' + icon("info") + "<div>" + esc(notes[0]) + "</div></div>");
+    }
+    els.banner.innerHTML = parts.join("");
+    const retry = document.getElementById("retry");
+    if (retry) retry.addEventListener("click", () => load());
+  }
+
+  function renderQuiet() {
+    if (!state.posts.length) {
+      els.quiet.innerHTML = "";
+      return;
+    }
+    const inWindow = [...state.posts, ...state.reposts, ...state.replies].filter(
+      (post) => Date.parse(post.created_at) >= cutoff()
+    );
+    const seen = new Set(inWindow.map((post) => post.author.handle.toLowerCase()));
+    const quiet = state.members.filter((handle) => !seen.has(handle.toLowerCase()));
+    els.quiet.innerHTML = quiet.length
+      ? "<b>Quiet in this window:</b> " + quiet.map((handle) => '<a href="https://x.com/' + handle + '" target="_blank" rel="noopener">@' + handle + "</a>").join(", ")
+      : "";
+  }
+
+  function cleanBrief(value) {
+    return String(value == null ? "" : value)
+      .replace(/```[a-z]*/gi, "")
+      .replace(/\*\*/g, "")
+      .replace(/^[-•*]\s+/g, "")
+      .trim();
+  }
+
+  function withHandles(value) {
+    return esc(cleanBrief(value)).replace(
+      /@([A-Za-z0-9_]{1,15})/g,
+      '<a href="https://x.com/$1" target="_blank" rel="noopener">@$1</a>'
+    );
+  }
+
+  function renderBrief() {
+    const data = state.brief;
+    if (!data) {
+      if (state.briefLoading) {
+        els.briefBody.innerHTML = '<div class="brief-loading">'
+          + '<div class="sk l" style="width:74%;height:16px"></div>'
+          + '<div class="sk l" style="width:96%"></div>'
+          + '<div class="sk l" style="width:91%"></div>'
+          + '<div class="sk l" style="width:83%"></div></div>';
+        els.briefMeta.textContent = "summarizing max 72h…";
+      } else if (state.briefError) {
+        els.briefBody.innerHTML = '<div class="brief-error">Could not generate the AI briefing. '
+          + esc(state.briefError) + ' <button id="briefRetry" type="button">Try again</button></div>';
+        els.briefMeta.textContent = "max 72h";
+        const retry = document.getElementById("briefRetry");
+        if (retry) retry.addEventListener("click", () => loadBrief(true));
+      } else {
+        els.briefBody.innerHTML = '<div class="brief-empty">No briefing yet.</div>';
+      }
+      return;
+    }
+
+    const summary = data.summary || {};
+    const headline = cleanBrief(summary.headline);
+    const bullets = (Array.isArray(summary.bullets) ? summary.bullets : [])
+      .map(cleanBrief)
+      .filter(Boolean)
+      .slice(0, 8);
+    const bottom = cleanBrief(summary.bottom_line);
+    const errorNote = state.briefError
+      ? '<div class="brief-error" style="margin-top:10px">Refresh failed: ' + esc(state.briefError) + "</div>"
+      : "";
+    els.briefBody.innerHTML = (headline ? '<div class="brief-headline">' + withHandles(headline) + "</div>" : "")
+      + (bullets.length ? '<ul class="brief-list">' + bullets.map((item) => "<li>" + withHandles(item) + "</li>").join("") + "</ul>" : "")
+      + (bottom ? '<div class="brief-bottom"><b>Bottom line:</b> ' + withHandles(bottom) + "</div>" : "")
+      + errorNote;
+    const count = Number(data.post_count || 0);
+    els.briefMeta.textContent = "max 72h · " + count + " post" + (count === 1 ? "" : "s")
+      + (state.briefAt ? " · " + timeAgo(new Date(state.briefAt).toISOString()) : "");
+    const model = cleanBrief(data.model || "");
+    els.briefFoot.textContent = "AI-generated with Kilo Gateway"
+      + (model ? " (" + model + ")" : "")
+      + " · public posts only · can make mistakes";
+  }
+
+  function renderRepliesToggle() {
+    const count = state.replies.filter(matches).length;
+    els.repliesToggle.hidden = !state.replies.length;
+    els.repliesCount.textContent = state.replies.length ? "(" + count + ")" : "";
+    els.repliesToggle.setAttribute("aria-pressed", String(state.showReplies));
+  }
+
+  function renderFeed() {
+    const base = visible();
+    const replies = state.showReplies ? visibleReplies() : [];
+    const posts = [...base, ...replies].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    const threads = base.filter((post) => post.is_self_reply).length;
+    els.feedCount.textContent = base.length + " posts"
+      + (threads ? " · " + threads + " thread" + (threads === 1 ? "" : "s") : "")
+      + (state.showReplies ? " · " + replies.length + " repl" + (replies.length === 1 ? "y" : "ies") : "")
+      + " · newest first";
+    if (state.loading && !state.posts.length) {
+      els.feed.innerHTML = skeletonFeed(4);
+      return;
+    }
+    if (!posts.length) {
+      els.feed.innerHTML = '<div class="empty"><b>Nothing here yet</b>No posts match this window and filter. Try 72h, another account, or refresh.</div>';
+      return;
+    }
+    let html = "";
+    let currentDay = "";
+    for (const post of posts) {
+      const date = new Date(post.created_at);
+      const key = date.toDateString();
+      if (key !== currentDay) {
+        currentDay = key;
+        html += '<div class="day">' + esc(dayLabel(date)) + "</div>";
+      }
+      html += postCard(post);
+    }
+    els.feed.innerHTML = html;
+  }
+
+  function postCard(post, options) {
+    const isLong = post.text.length > 520 || (post.text.match(/\n/g) || []).length > 7;
+    let media = "";
+    if (post.media && post.media.length) {
+      const items = post.media.filter((item) => safeMedia(item.url)).slice(0, 4);
+      if (items.length) {
+        media = '<div class="media n' + items.length + '">' + items.map((item) => {
+          const play = item.type === "video" || item.type === "animated_gif" ? '<span class="play">▶</span>' : "";
+          const href = safeX(post.url);
+          return '<a class="media-item" href="' + href + '" target="_blank" rel="noopener"><img src="' + esc(safeMedia(item.url)) + '" alt="" loading="lazy">' + play + "</a>";
+        }).join("") + "</div>";
+      }
+    }
+    let quote = "";
+    if (post.quoted && post.quoted.text) {
+      quote = '<div class="quote"><div class="qh">Quoting @' + esc(post.quoted.handle) + "</div><div class=\"qt\">" + linkify(post.quoted.text) + "</div></div>";
+    }
+    const tags = [];
+    if (post.is_self_reply) tags.push('<span class="tag thread">thread</span>');
+    else if (post.is_reply) tags.push('<span class="tag reply">reply</span>');
+    const replyTo = post.is_reply && post.reply_to
+      ? '<div class="reply-to">Replying to <a href="https://x.com/' + esc(post.reply_to) + '" target="_blank" rel="noopener">@' + esc(post.reply_to) + "</a></div>"
+      : "";
+    const more = isLong ? '<button class="more" type="button">Show more</button>' : "";
+    const inner = avatar(post.author, 44)
+      + "<div>"
+      + '<div class="post-head"><span class="name">' + esc(post.author.name) + "</span>" + verified(post.author)
+      + '<span class="handle">@' + esc(post.author.handle) + "</span>" + tags.join("")
+      + '<span class="dot">·</span>'
+      + '<span class="time" title="' + esc(new Date(post.created_at).toUTCString()) + '">' + timeAgo(post.created_at) + " · " + clock(post.created_at) + "</span></div>"
+      + '<div class="post-body">' + replyTo
+      + '<div class="post-text' + (isLong ? " long" : "") + '"><div class="text-body">' + linkify(post.text) + "</div>" + more + "</div>"
+      + media + quote + "</div>"
+      + '<div class="post-foot">' + metricIcons(post)
+      + '<a class="open" href="' + safeX(post.url) + '" target="_blank" rel="noopener">' + (options && options.repostOf ? "Open original" : "Open on X")
+      + ' <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M9 7h8v8"/></svg></a>'
+      + "</div></div>";
+
+    if (options && options.repostOf) {
+      const reposter = options.repostOf;
+      const rtIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>';
+      return '<article class="post repost-full" data-id="' + esc(reposter.id) + '">'
+        + '<div class="repost-top">' + rtIcon
+        + '<span><a href="' + safeX(reposter.url) + '" target="_blank" rel="noopener">@' + esc(reposter.author.handle) + "</a> reposted</span>"
+        + '<span class="when">' + timeAgo(reposter.created_at) + "</span></div>"
+        + '<div class="repost-main">' + inner + "</div></article>";
+    }
+
+    return '<article class="post" data-id="' + esc(post.id) + '">' + inner + "</article>";
+  }
+
+  function repostCard(post) {
+    const rt = post.retweet_of || {};
+    const prefix = /^RT @([A-Za-z0-9_]+):\s*/.exec(post.text || "");
+    const handle = rt.handle || (prefix && prefix[1]) || "";
+    const author = rt.author && rt.author.handle
+      ? rt.author
+      : { handle, name: rt.name || handle || "Original post", avatar: "", verified: false };
+    const original = {
+      ...post,
+      id: rt.id || post.id,
+      author,
+      text: rt.text || (prefix ? post.text.replace(prefix[0], "") : post.text),
+      url: rt.url || post.url,
+      created_at: rt.created_at || post.created_at,
+      media: rt.media || [],
+      likes: (rt.metrics && rt.metrics.likes) || 0,
+      reposts: (rt.metrics && rt.metrics.reposts) || 0,
+      replies: (rt.metrics && rt.metrics.replies) || 0,
+      quotes: (rt.metrics && rt.metrics.quotes) || 0,
+      quoted: null,
+      is_retweet: false,
+      is_reply: false,
+      is_self_reply: false,
+    };
+    return postCard(original, { repostOf: post });
+  }
+
+  function renderReposts() {
+    const reposts = visibleReposts();
+    els.repostsWrap.style.display = reposts.length ? "" : "none";
+    els.repostCount.textContent = reposts.length ? "(" + reposts.length + ")" : "";
+    els.repostCount.style.color = "var(--dim)";
+    els.reposts.innerHTML = reposts.map(repostCard).join("");
+  }
+
+  function renderAccounts() {
+    const inWindow = [...state.posts, ...state.reposts, ...(state.showReplies ? state.replies : [])].filter(
+      (post) => Date.parse(post.created_at) >= cutoff()
+    );
+    const counts = new Map();
+    for (const post of inWindow) {
+      const handle = post.author.handle;
+      counts.set(handle, (counts.get(handle) || 0) + 1);
+    }
+    const options = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+    const current = state.account;
+    els.account.innerHTML = '<option value="all">All accounts (' + options.length + ")</option>"
+      + options.map(([handle, count]) => '<option value="' + esc(handle) + '"' + (handle === current ? " selected" : "") + ">@" + esc(handle) + " (" + count + ")</option>").join("");
+    if (current !== "all" && !counts.has(current)) {
+      state.account = "all";
+      els.account.value = "all";
+    }
+  }
+
+  function skeletonFeed(count) {
+    return Array.from({ length: count }, () =>
+      '<div class="skeleton"><div class="sk av"></div><div><div class="sk l" style="width:30%"></div><div class="sk l" style="width:94%"></div><div class="sk l" style="width:84%"></div><div class="sk l" style="width:46%"></div></div></div>').join("");
+  }
+  function icon(name) {
+    if (name === "alert") return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 18H3L12 3z"/><path d="M12 9v5M12 17h.01"/></svg>';
+    if (name === "clock") return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+  }
+
+  function toast(message) {
+    els.toast.textContent = message;
+    els.toast.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => els.toast.classList.remove("show"), 2400);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* events                                                              */
+  /* ------------------------------------------------------------------ */
+  els.windowSeg.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-hours]");
+    if (!button) return;
+    state.windowH = Number(button.dataset.hours);
+    [...els.windowSeg.querySelectorAll("button")].forEach((item) =>
+      item.setAttribute("aria-pressed", String(item === button)));
+    render();
+  });
+
+  let searchTimer;
+  els.search.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.query = els.search.value;
+      render();
+    }, 140);
+  });
+
+  els.account.addEventListener("change", () => {
+    state.account = els.account.value;
+    render();
+  });
+
+  els.refresh.addEventListener("click", () => load());
+
+  els.repliesToggle.addEventListener("click", () => {
+    state.showReplies = !state.showReplies;
+    renderFeed();
+    renderRepliesToggle();
+    renderAccounts();
+  });
+
+  els.briefRefresh.addEventListener("click", () => loadBrief(true));
+
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest(".more");
+    if (!button) return;
+    const text = button.closest(".post-text");
+    if (!text) return;
+    const isOpen = text.classList.toggle("open");
+    button.textContent = isOpen ? "Show less" : "Show more";
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && Date.now() - state.lastLoad > 5 * 60 * 1000) {
+      load({ silent: true });
+    }
+  });
+
+  setInterval(() => {
+    if (state.lastLoad) els.updated.textContent = "Updated " + timeAgo(new Date(state.lastLoad).toISOString());
+  }, 30000);
+
+  setInterval(() => {
+    if (document.visibilityState === "visible") load({ silent: true });
+  }, 5 * 60 * 1000);
+
+  /* boot */
+  const cached = readStore();
+  if (cached) {
+    state.data = cached;
+    mergeIncoming(cached, true);
+    state.windowH = 48;
+    render();
+  } else {
+    render();
+  }
+  load({ silent: Boolean(cached) });
+  loadBrief(false);
+})();
+</script>
+</body>
+</html>

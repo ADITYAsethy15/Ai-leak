@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: x-list-pulse
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: X_LIST_ID
+        value: "2123123840767439066"
+      - key: NODE_VERSION
+        value: "20"
+      - key: KILO_MODEL
+        value: "kilo-auto/free"
+      - key: KILO_MAX_TOKENS
+        value: "12000"
+      - key: KILO_TIMEOUT_MS
+        value: "180000"
+      - key: KILO_FALLBACK_TIMEOUT_MS
+        value: "90000"
