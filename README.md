@@ -9,7 +9,10 @@ data behind embedded list widgets. No RSS, no Nitter, no login.
 
 The AI briefing is generated server-side with the **Kilo Gateway** anonymous
 free router (`kilo-auto/free`, 200 requests/hour per IP). Results are cached
-for 30 minutes, so normal use stays far below that limit.
+for 30 minutes. If a shared hosting IP hits the anonymous limit (HTTP 429),
+the briefing card offers a browser-only key field: a visitor can paste their
+own free Kilo key, which is stored only in their browser and sent only to
+Kilo — never to this server.
 
 ---
 
@@ -139,9 +142,13 @@ If you need a guaranteed full window on the very first visit, add
 - **"Could not refresh / API route not reachable"** — you deployed only
   `index.html` to a static host. The `api/` functions (or `server.js` on
   Render) must be deployed too.
-- **Briefing says it could not generate** — the free AI router is slow or
-  rate-limited right now. Wait a few minutes or press the briefing refresh
-  icon. The feed itself keeps working without the briefing.
+- **Briefing says it could not generate / HTTP 429** — the server's anonymous
+  free lane hit Kilo's limit (common on shared hosting IPs like Render). The
+  briefing card shows a key field: paste your own free Kilo API key there.
+  It is stored only in that browser and sent only to Kilo, never to this
+  server, so one visitor's key is never shared with everyone else. Get a key
+  at app.kilo.ai → Your Profile (personal account) → scroll to the bottom →
+  copy API key. The feed itself keeps working without the briefing.
 - **"timeline data missing"** — X changed the embed layout, or blocked the
   server's IP. The page keeps showing the last saved data; check the host logs.
 - **Only ~32h on first load** — expected without an X token; see coverage above.

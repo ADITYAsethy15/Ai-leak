@@ -199,6 +199,24 @@
   .brief-error{font-size:12.5px;line-height:1.55;color:#ffc9d2}
   .brief-error button{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:0;font:inherit}
   .brief-empty{font-size:12.5px;color:var(--muted);line-height:1.55}
+  .key-form{margin-top:13px;padding-top:12px;border-top:1px dashed rgba(124,156,255,.22)}
+  .key-form label{display:block;font-size:12px;font-weight:650;color:#dbe6ff;margin-bottom:8px}
+  .key-form label span{color:var(--dim);font-weight:500}
+  .key-row{display:flex;gap:8px;flex-wrap:wrap}
+  .key-row input{
+    flex:1 1 260px;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);
+    background:#0a0e16;color:var(--text);outline:none;font-size:13px;
+  }
+  .key-row input:focus{border-color:#3a4a6b;box-shadow:0 0 0 3px rgba(124,156,255,.10)}
+  .key-btn{
+    padding:10px 14px;border-radius:10px;border:1px solid #35476e;cursor:pointer;
+    background:linear-gradient(180deg,#1a2742,#121b2e);color:#e8efff;font-size:12.5px;font-weight:650;
+  }
+  .key-btn:hover{border-color:#4a629a}
+  .key-note{margin:8px 0 0;font-size:11.5px;line-height:1.5;color:var(--dim)}
+  .key-note a{color:#9db6ff}
+  .key-status{margin:8px 0 0;font-size:11.5px;color:#c7d6ff}
+  .key-status button{background:none;border:0;color:#9db6ff;text-decoration:underline;cursor:pointer;padding:0;font:inherit}
 
   /* ---------- replies toggle ---------- */
   .toggle{
@@ -469,6 +487,8 @@
   const API = new URLSearchParams(location.search).get("api") || "api/digest";
   const STORE = "xlistpulse:v3";
   const BRIEF_STORE = "xlistpulse:brief:v1";
+  const KILO_KEY_STORE = "xlistpulse:kiloKey:v1";
+  const KILO_API_URL = "https://ai-gateway.kilo.ai/api/v1/chat/completions";
   const BRIEF_TTL = 30 * 60 * 1000;
   const MEMBERS = ["AI_Screening","itsnicktwt","lyraxana","icedritual","opencode","Lentils80","CodeByNZ","aitrackerbot","notjazii","StatsWire","LuminaBench","to_zix","GoogleDeepMind","testingcatalog","OfficialLoganK"];
   const nf = new Intl.NumberFormat();
@@ -710,6 +730,219 @@
     } catch { /* quota / private mode */ }
   }
 
+  function getSavedKiloKey() {
+    try { return (localStorage.getItem(KILO_KEY_STORE) || "").trim(); }
+    catch { return ""; }
+  }
+  function setSavedKiloKey(key) {
+    try { localStorage.setItem(KILO_KEY_STORE, String(key || "").trim()); } catch { /* private mode */ }
+  }
+  function clearSavedKiloKey() {
+    try { localStorage.removeItem(KILO_KEY_STORE); } catch { /* private mode */ }
+  }
+  function isBriefLimitError(message) {
+    return /429|free limit|sign up|rate limit|too many requests/i.test(String(message || ""));
+  }
+
+  function briefCorpusLines() {
+    const cutoffMs = Date.now() - 72 * 3600 * 1000;
+    const items = [
+      ...state.posts.map((post) => ({ post, kind: post.is_self_reply ? "thread" : "post" })),
+      ...state.replies.map((post) => ({ post, kind: "reply" })),
+      ...state.reposts.map((post) => ({ post, kind: "repost" })),
+    ]
+      .filter(({ post }) => Date.parse(post.created_at) >= cutoffMs)
+      .sort((a, b) => Date.parse(b.post.created_at) - Date.parse(a.post.created_at));
+    const seen = new Set();
+    const lines = [];
+    for (const { post, kind } of items) {
+      const rt = post.retweet_of || {};
+      const author = kind === "repost" ? (rt.handle || post.author.handle) : post.author.handle;
+      const rawText = kind === "repost"
+        ? (rt.text || String(post.text || "").replace(/^RT @[A-Za-z0-9_]+:\s*/, ""))
+        : post.text;
+      const text = String(rawText || "").replace(/\s+/g, " ").trim().slice(0, 420);
+      if (!text) continue;
+      const fingerprint = author + ":" + text.toLowerCase().replace(/https?:\/\/\S+/g, "").slice(0, 160);
+      if (seen.has(fingerprint)) continue;
+      seen.add(fingerprint);
+      const label = new Date(post.created_at).toISOString().slice(5, 16).replace("T", " ") + " UTC";
+      const via = kind === "repost" ? "reposted by @" + post.author.handle : kind;
+      lines.push("@" + author + " [" + via + " · " + label + "] " + text);
+      if (lines.length >= 200) break;
+    }
+    return lines;
+  }
+
+  function briefMessages(lines) {
+    const system = [
+      "You are a precise news editor writing a briefing from public X/Twitter posts.",
+      "Use ONLY facts stated in the posts. Never invent products, numbers, dates, or quotes.",
+      "If posts disagree, say so plainly instead of picking a winner.",
+      "Mention the relevant @handles inline and spell them exactly as given.",
+      "No hype, no speculation, no markdown headings, no code fences.",
+      "Return valid JSON only.",
+    ].join(" ");
+    const now = new Date();
+    const start = new Date(now.getTime() - 72 * 3600 * 1000);
+    const listName = (state.data && state.data.list && state.data.list.name) || "the list";
+    const user = [
+      "List: " + listName + ".",
+      "Window: " + start.toISOString() + " to " + now.toISOString() + " (72h maximum).",
+      lines.length + " unique posts / reposts / replies are included below, newest first.",
+      "",
+      "Write a compact news briefing that covers the whole window:",
+      "- headline: one line, under 90 characters, naming the single biggest development.",
+      "- bullets: 4 or 5 bullets, one sentence each, max 26 words per bullet. Group related posts by theme. Lead with concrete releases, benchmarks, product changes, funding, or policy. Include handles.",
+      "- bottom_line: one sentence that captures the overall state of play.",
+      "",
+      'Return exactly this JSON shape: {"headline":"...","bullets":["...","..."],"bottom_line":"..."}',
+      "Do not wrap the JSON in code fences. Do not add any other keys.",
+      "",
+      "POSTS:",
+      ...lines,
+    ].join("\n");
+    return [
+      { role: "system", content: system },
+      { role: "user", content: user },
+    ];
+  }
+
+  function briefToText(value) {
+    if (value == null) return "";
+    if (typeof value === "string") return value;
+    if (typeof value === "object") return value.text || value.point || value.bullet || value.content || "";
+    return String(value);
+  }
+
+  function parseBriefClient(content) {
+    const text = String(content || "").trim();
+    let parsed = null;
+    const first = text.indexOf("{");
+    const last = text.lastIndexOf("}");
+    if (first >= 0 && last > first) {
+      try { parsed = JSON.parse(text.slice(first, last + 1)); } catch { parsed = null; }
+    }
+    if (parsed && typeof parsed === "object") {
+      const headline = cleanBrief(parsed.headline || parsed.title).slice(0, 160);
+      const rawBullets = Array.isArray(parsed.bullets) ? parsed.bullets : Array.isArray(parsed.points) ? parsed.points : [];
+      const bullets = rawBullets.map((item) => cleanBrief(briefToText(item))).filter(Boolean).slice(0, 7);
+      const bottom = cleanBrief(parsed.bottom_line || parsed.bottomLine || parsed.takeaway);
+      if (bullets.length) return { headline, bullets, bottom_line: bottom };
+    }
+    const lines = text
+      .replace(/```[a-z]*/gi, "")
+      .split(/\n+/)
+      .map((line) => line.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, "").trim())
+      .filter(Boolean);
+    if (!lines.length) throw new Error("Kilo returned an empty briefing");
+    const headline = cleanBrief(lines[0]).slice(0, 160);
+    const bottomLine = lines.length > 2 ? cleanBrief(lines[lines.length - 1]) : "";
+    const bullets = lines.slice(1, bottomLine ? -1 : undefined).map(cleanBrief).filter(Boolean).slice(0, 6);
+    if (!bullets.length) throw new Error("Kilo returned no usable bullet points");
+    return { headline, bullets, bottom_line: bottomLine };
+  }
+
+  async function callKiloBrowser(key, messages, attempt) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), attempt.timeout || 120000);
+    try {
+      const body = {
+        model: attempt.model,
+        messages,
+        max_tokens: attempt.maxTokens || 12000,
+        temperature: 0.25,
+      };
+      if (attempt.reasoning) body.reasoning = attempt.reasoning;
+      const response = await fetch(KILO_API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + key,
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      const raw = await response.text();
+      let payload;
+      try { payload = JSON.parse(raw); }
+      catch { throw new Error("Kilo returned HTTP " + response.status); }
+      if (!response.ok) {
+        const detail = (payload.error && (payload.error.message || payload.error.code)) || payload.message || "request failed";
+        if (response.status === 401) throw new Error("Kilo rejected this API key (401). Check the key and try again.");
+        if (response.status === 429) throw new Error("Kilo free limit reached for this key (429). Wait a bit, then try again.");
+        throw new Error("Kilo HTTP " + response.status + ": " + String(detail).slice(0, 180));
+      }
+      const choice = payload.choices && payload.choices[0];
+      const content = choice && choice.message && choice.message.content;
+      if (!content) throw new Error("Kilo returned no text. Try again.");
+      return { content, model: payload.model || attempt.model };
+    } catch (error) {
+      if (error.name === "AbortError") throw new Error("Kilo took too long. Try again.");
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function generateBriefLocal(key) {
+    if (!state.posts.length && !state.reposts.length) {
+      await load({ silent: true });
+    }
+    const lines = briefCorpusLines();
+    if (!lines.length) {
+      throw new Error("No posts loaded yet. Wait for the feed, then refresh the briefing.");
+    }
+    const messages = briefMessages(lines);
+    const attempts = [
+      { model: "kilo-auto/free", reasoning: { effort: "low" }, maxTokens: 12000, timeout: 180000 },
+      { model: "reflection/beam-contributor", reasoning: { enabled: false }, maxTokens: 5000, timeout: 60000 },
+    ];
+    let lastError = null;
+    for (const attempt of attempts) {
+      try {
+        const result = await callKiloBrowser(key, messages, attempt);
+        const summary = parseBriefClient(result.content);
+        return {
+          ok: true,
+          source: "kilo-browser",
+          model: result.model,
+          route: attempt.model === "kilo-auto/free" ? "auto" : "fallback",
+          summary,
+          generated_at: new Date().toISOString(),
+          post_count: lines.length,
+          coverage_hours: state.data && state.data.coverage_hours || null,
+          cached: false,
+        };
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError || new Error("Kilo did not return a briefing");
+  }
+
+  async function loadBriefWithKey(key, force) {
+    if (state.briefLoading) return;
+    state.briefLoading = true;
+    state.briefError = null;
+    els.briefRefresh.classList.add("spinning");
+    renderBrief();
+    try {
+      const payload = await generateBriefLocal(key);
+      state.brief = payload;
+      state.briefAt = Date.now();
+      writeBriefStore(payload);
+      if (force) toast("Briefing refreshed");
+    } catch (error) {
+      state.briefError = error.message || String(error);
+      if (force && state.brief) toast("Could not refresh briefing");
+    } finally {
+      state.briefLoading = false;
+      els.briefRefresh.classList.remove("spinning");
+      renderBrief();
+    }
+  }
+
   async function loadBrief(force) {
     if (state.briefLoading) return;
     if (!force) {
@@ -722,10 +955,15 @@
         return;
       }
     }
+    const savedKey = getSavedKiloKey();
+    if (savedKey) {
+      return loadBriefWithKey(savedKey, force);
+    }
     state.briefLoading = true;
     state.briefError = null;
     els.briefRefresh.classList.add("spinning");
     renderBrief();
+    let usedKeyFallback = false;
     try {
       const url = briefEndpoint() + "?hours=72";
       const response = await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } });
@@ -741,12 +979,23 @@
       writeBriefStore(payload);
       if (force) toast("Briefing refreshed");
     } catch (error) {
-      state.briefError = error.message || String(error);
+      const message = error.message || String(error);
+      const keyNow = getSavedKiloKey();
+      if (isBriefLimitError(message) && keyNow) {
+        usedKeyFallback = true;
+        state.briefLoading = false;
+        els.briefRefresh.classList.remove("spinning");
+        await loadBriefWithKey(keyNow, force);
+        return;
+      }
+      state.briefError = message;
       if (force && state.brief) toast("Could not refresh briefing");
     } finally {
-      state.briefLoading = false;
-      els.briefRefresh.classList.remove("spinning");
-      renderBrief();
+      if (!usedKeyFallback) {
+        state.briefLoading = false;
+        els.briefRefresh.classList.remove("spinning");
+        renderBrief();
+      }
     }
   }
 
@@ -879,6 +1128,50 @@
     );
   }
 
+  function keyFormHtml() {
+    const hasKey = Boolean(getSavedKiloKey());
+    return '<form class="key-form" id="kiloKeyForm">'
+      + "<label>Use your own free Kilo API key <span>(only needed if the server hits its free limit)</span></label>"
+      + '<div class="key-row">'
+      + '<input type="password" id="kiloKeyInput" placeholder="Paste key from app.kilo.ai → Your Profile → bottom of page" autocomplete="off" spellcheck="false">'
+      + '<button class="key-btn" type="submit">Use key &amp; generate</button>'
+      + "</div>"
+      + '<p class="key-note">Stored only in this browser and sent only to Kilo — never to this site’s server. '
+      + '<a href="https://app.kilo.ai" target="_blank" rel="noopener">Get a free key</a> (sign in → Your Profile → scroll to the bottom → copy API key). No credit card.</p>'
+      + (hasKey ? '<p class="key-status">A key is saved in this browser. <button type="button" id="kiloKeyRemove">Remove saved key</button></p>' : "")
+      + "</form>";
+  }
+
+  function wireKeyForm() {
+    const form = document.getElementById("kiloKeyForm");
+    if (!form) return;
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const input = document.getElementById("kiloKeyInput");
+      const key = input && input.value ? input.value.trim() : "";
+      if (!key) {
+        toast("Paste your Kilo API key first");
+        if (input) input.focus();
+        return;
+      }
+      setSavedKiloKey(key);
+      state.briefError = null;
+      loadBriefWithKey(key, true);
+    });
+    const remove = document.getElementById("kiloKeyRemove");
+    if (remove) {
+      remove.addEventListener("click", () => {
+        clearSavedKiloKey();
+        toast("Saved Kilo key removed");
+        renderBrief();
+      });
+    }
+  }
+
+  function briefNeedsKeyForm() {
+    return Boolean(state.briefError && (isBriefLimitError(state.briefError) || getSavedKiloKey()));
+  }
+
   function renderBrief() {
     const data = state.brief;
     if (!data) {
@@ -891,10 +1184,12 @@
         els.briefMeta.textContent = "summarizing max 72h…";
       } else if (state.briefError) {
         els.briefBody.innerHTML = '<div class="brief-error">Could not generate the AI briefing. '
-          + esc(state.briefError) + ' <button id="briefRetry" type="button">Try again</button></div>';
+          + esc(state.briefError) + ' <button id="briefRetry" type="button">Try again</button></div>'
+          + (briefNeedsKeyForm() ? keyFormHtml() : "");
         els.briefMeta.textContent = "max 72h";
         const retry = document.getElementById("briefRetry");
         if (retry) retry.addEventListener("click", () => loadBrief(true));
+        wireKeyForm();
       } else {
         els.briefBody.innerHTML = '<div class="brief-empty">No briefing yet.</div>';
       }
@@ -914,13 +1209,16 @@
     els.briefBody.innerHTML = (headline ? '<div class="brief-headline">' + withHandles(headline) + "</div>" : "")
       + (bullets.length ? '<ul class="brief-list">' + bullets.map((item) => "<li>" + withHandles(item) + "</li>").join("") + "</ul>" : "")
       + (bottom ? '<div class="brief-bottom"><b>Bottom line:</b> ' + withHandles(bottom) + "</div>" : "")
-      + errorNote;
+      + errorNote
+      + (briefNeedsKeyForm() ? keyFormHtml() : "");
+    wireKeyForm();
     const count = Number(data.post_count || 0);
     els.briefMeta.textContent = "max 72h · " + count + " post" + (count === 1 ? "" : "s")
       + (state.briefAt ? " · " + timeAgo(new Date(state.briefAt).toISOString()) : "");
     const model = cleanBrief(data.model || "");
     els.briefFoot.textContent = "AI-generated with Kilo Gateway"
       + (model ? " (" + model + ")" : "")
+      + (data.source === "kilo-browser" ? " · using your browser key" : "")
       + " · public posts only · can make mistakes";
   }
 
